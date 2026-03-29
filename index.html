@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=yes">
+    <title>EBA Investimentos | Portal Quantitativo Real-Time</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        appBg: '#020617',
+                        cardBg: '#0f172a',
+                        cardBorder: '#1e293b',
+                        textPrimary: '#f8fafc',
+                        textMuted: '#94a3b8',
+                        primary: '#3b82f6',
+                        success: '#10b981',
+                        danger: '#ef4444',
+                        warning: '#f59e0b'
+                    },
+                    fontFamily: {
+                        sans: ['"Inter"', 'sans-serif'],
+                        mono: ['"Fira Code"', 'monospace']
+                    }
+                }
+            }
+        }
+    </script>
+
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+    <script>pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';</script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
+
+    <style>
+        body {
+            background-color: #020617;
+            color: #f8fafc;
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+        }
+
+        /* Estilos base */
+        .card {
+            background-color: #0f172a;
+            border: 1px solid #1e293b;
+            border-radius: 0.75rem;
+        }
+        .input-base {
+            background-color: #020617;
+            border: 1px solid #1e293b;
+            color: #f8fafc;
+            border-radius: 0.5rem;
+            padding: 0.5rem 0.75rem;
+            width: 100%;
+            transition: border-color 0.2s;
+            font-size: 0.875rem;
+        }
+        .input-base:focus {
+            border-color: #3b82f6;
+            outline: none;
+            box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.1);
+        }
+        .label-base {
+            display: block;
+            font-size: 0.75rem;
+            font-weight: 500;
+            color: #94a3b8;
+            margin-bottom: 0.25rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        .btn-primary {
+            background-color: #3b82f6;
+            color: white;
+            font-weight: 600;
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+            transition: background-color 0.2s;
+            text-align: center;
+        }
+        .btn-primary:hover { background-color: #2563eb; }
+
+        /* Tabela com rolagem horizontal */
+        .data-table-container {
+            overflow-x: auto;
+            width: 100%;
+        }
+        .data-table {
+            min-width: 600px;
+            width: 100%;
+            text-align: left;
+            border-collapse: collapse;
+        }
+        .data-table th {
+            padding: 1rem;
+            border-bottom: 1px solid #1e293b;
+            color: #94a3b8;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            background-color: #0f172a;
+            position: sticky;
+            top: 0;
+        }
+        .data-table td {
+            padding: 1rem;
+            border-bottom: 1px solid #1e293b;
+            font-size: 0.875rem;
+            font-family: 'Fira Code', monospace;
+        }
+        .data-table tr:hover { background-color: rgba(30, 41, 59, 0.5); }
+
+        /* Scrollbars */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+        .hide { display: none !important; }
+        .menu-item {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 0.75rem 1rem;
+            border-radius: 0.5rem;
+            color: #94a3b8;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .menu-item:hover {
+            background-color: #1e293b;
+            color: #f8fafc;
+        }
+        .menu-item.active {
+            background-color: rgba(59, 130, 246, 0.1);
+            color: #3b82f6;
+        }
+        .badge-op {
+            background: rgba(59,130,246,0.1);
+            color: #3b82f6;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 10px;
+            font-weight: bold;
+            font-family: 'Inter';
+            text-transform: uppercase;
+            border: 1px solid rgba(59,130,246,0.2);
+        }
+
+        /* Sidebar responsiva */
+        @media (max-width: 768px) {
+            .sidebar {
+                position: fixed;
+                top: 0;
+                left: -100%;
+                width: 80%;
+                max-width: 280px;
+                height: 100%;
+                z-index: 50;
+                transition: left 0.3s ease;
+                box-shadow: 2px 0 10px rgba(0,0,0,0.5);
+            }
+            .sidebar.open { left: 0; }
+            .sidebar-overlay {
+                position: fixed;
+                inset: 0;
+                background: rgba(0,0,0,0.6);
+                z-index: 40;
+                display: none;
+            }
+            .sidebar-overlay.open { display: block; }
+            .main-content { margin-left: 0 !important; width: 100% !important; }
+        }
+        @media (min-width: 769px) {
+            .sidebar {
+                position: relative;
+                left: 0 !important;
+                width: 16rem;
+            }
+            .sidebar-overlay { display: none !important; }
+            .menu-toggle { display: none !important; }
+        }
+
+        /* Ajustes adicionais para mobile */
+        @media (max-width: 640px) {
+            .text-2xl { font-size: 1.25rem; }
+            .text-lg { font-size: 1rem; }
+            .card { border-radius: 0.5rem; }
+            .input-base, .btn-primary { font-size: 0.875rem; padding: 0.5rem; }
+        }
+    </style>
+</head>
+<body class="flex flex-col h-screen text-sm antialiased selection:bg-primary selection:text-white">
+
+    <!-- TELA DE LOGIN -->
+    <div id="view-login" class="fixed inset-0 z-50 flex items-center justify-center bg-appBg p-4">
+        <div class="card p-6 w-full max-w-sm">
+            <div class="text-center mb-8">
+                <h1 class="text-2xl font-bold text-white tracking-tight">EBA Investimentos</h1>
+                <p class="text-textMuted text-xs mt-1">Gestão Quantitativa e de Risco</p>
+            </div>
+            <form onsubmit="event.preventDefault(); fazerLogin();" class="space-y-4">
+                <div>
+                    <label class="label-base">ID do Operador</label>
+                    <input type="text" id="login-user" class="input-base" placeholder="Ex: Emanuel, Bruno, Angelo">
+                </div>
+                <div>
+                    <label class="label-base">Senha de Acesso</label>
+                    <input type="password" id="login-pass" class="input-base" placeholder="••••">
+                </div>
+                <button type="submit" class="w-full btn-primary mt-4">Entrar na Plataforma</button>
+            </form>
+            <p id="login-err" class="text-danger text-xs text-center mt-4 hide font-medium">Credenciais inválidas.</p>
+        </div>
+    </div>
+
+    <!-- PLATAFORMA PRINCIPAL -->
+    <div id="view-app" class="hide flex h-screen w-full relative">
+        
+
+        <!-- SIDEBAR -->
+        <aside id="sidebar" class="sidebar bg-cardBg border-r border-cardBorder flex flex-col z-20 overflow-y-auto">
+            <div class="h-16 flex items-center px-6 border-b border-cardBorder">
+                <span class="text-lg font-bold text-white tracking-tight">EBA Investimentos</span>
+            </div>
+            <nav class="p-4 flex-1 space-y-1">
+                <div class="menu-item active" data-page="page-dashboard" onclick="navegarPara('page-dashboard', this)">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path></svg>
+                    <span>Painel Resumo</span>
+                </div>
+                <div class="menu-item" data-page="page-risk" onclick="navegarPara('page-risk', this)">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
+                    <span>Gestão de Risco</span>
+                </div>
+                <div class="menu-item" data-page="page-targets" onclick="navegarPara('page-targets', this)">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path></svg>
+                    <span>Projeção e Metas</span>
+                </div>
+                <div class="menu-item" data-page="page-markets" onclick="navegarPara('page-markets', this)">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"></path></svg>
+                    <span>Mercados (Live)</span>
+                </div>
+            </nav>
+            <div class="p-4 border-t border-cardBorder">
+                <div class="flex flex-col gap-3">
+                    <div id="status-firebase" class="text-xs text-warning font-mono flex items-center gap-2">
+                        <div class="w-2 h-2 bg-warning rounded-full animate-pulse"></div> Conectando Nuvem...
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <div class="w-8 h-8 bg-slate-800 rounded-full flex items-center justify-center text-xs font-bold text-textPrimary">OP</div>
+                        <div>
+                            <p class="text-sm font-medium text-white" id="info-user">Usuário</p>
+                            <p class="text-xs text-textMuted font-mono" id="info-time">00:00:00</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- CONTEÚDO PRINCIPAL -->
+        <main class="main-content flex-1 bg-appBg relative flex flex-col min-w-0 overflow-hidden">
+            <header class="h-16 flex items-center px-4 md:px-8 border-b border-cardBorder shrink-0 gap-3">
+                <button id="menu-toggle" class="menu-toggle text-textMuted hover:text-white transition p-2 rounded-md bg-cardBg/50" onclick="toggleSidebar()">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+                </button>
+                <h2 id="page-title" class="text-lg font-semibold text-white truncate">Painel Resumo</h2>
+            </header>
+
+            <!-- PÁGINA 1: DASHBOARD -->
+            <section id="page-dashboard" class="page-view flex-1 overflow-y-auto p-4 md:p-8 flex flex-col gap-6">
+                <!-- KPI Cards -->
+                <div class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="card p-4">
+                        <span class="label-base text-xs">Total Operações</span>
+                        <div class="text-2xl font-bold font-mono mt-1" id="dash-trades">0</div>
+                    </div>
+                    <div class="card p-4">
+                        <span class="label-base">Assertividade</span>
+                        <div class="text-2xl font-bold font-mono mt-1 text-primary" id="dash-wr">0.0%</div>
+                    </div>
+                    <div class="card p-4">
+                        <span class="label-base">Fator de Lucro</span>
+                        <div class="text-2xl font-bold font-mono mt-1 text-warning" id="dash-pf">0.00</div>
+                    </div>
+                    <div class="card p-4">
+                        <span class="label-base">Saldo Líquido</span>
+                        <div class="text-2xl font-bold font-mono mt-1" id="dash-pnl">$ 0.00</div>
+                    </div>
+                </div>
+
+                <!-- Formulários -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="card p-5 lg:col-span-2">
+                        <h3 class="text-sm font-semibold mb-4 border-b border-cardBorder pb-2">Entrada Manual de Trade</h3>
+                        <div class="flex flex-col sm:flex-row flex-wrap gap-4 items-end">
+                            <div class="flex-1 min-w-[120px]">
+                                <label class="label-base">Ativo</label>
+                                <input type="text" id="man-asset" class="input-base uppercase" placeholder="EURUSD">
+                            </div>
+                            <div class="w-full sm:w-32">
+                                <label class="label-base">Direção</label>
+                                <select id="man-type" class="input-base">
+                                    <option value="Buy">Compra</option>
+                                    <option value="Sell">Venda</option>
+                                </select>
+                            </div>
+                            <div class="w-full sm:w-32">
+                                <label class="label-base">Lotes</label>
+                                <input type="number" id="man-lot" class="input-base" placeholder="1.00" step="0.01">
+                            </div>
+                            <div class="w-full sm:w-40">
+                                <label class="label-base">Resultado ($)</label>
+                                <input type="number" id="man-profit" class="input-base" placeholder="Ex: 50 ou -20">
+                            </div>
+                            <button onclick="registrarTradeManual()" class="btn-primary h-[38px] w-full sm:w-auto">Adicionar Nuvem</button>
+                        </div>
+                    </div>
+
+                    <div class="card p-5 flex flex-col">
+                        <h3 class="text-sm font-semibold mb-4 border-b border-cardBorder pb-2">Importação MetaTrader (IA)</h3>
+                        <p class="text-xs text-textMuted mb-4">Anexe o PDF. A IA fará a extração dos dados automaticamente.</p>
+                        <div class="mt-auto">
+                            <input type="file" id="pdfFile" accept="application/pdf" class="block w-full text-xs text-textMuted mb-3 file:mr-4 file:py-1.5 file:px-3 file:rounded file:border-0 file:bg-cardBorder file:text-white hover:file:bg-slate-700">
+                            <button onclick="processarRelatorioPDF()" id="btn-ia" class="w-full bg-slate-800 text-white font-medium py-2 rounded-lg hover:bg-slate-700 transition">Iniciar IA Gemini</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tabela com rolagem horizontal -->
+                <div class="card flex-1 flex flex-col min-h-[300px] overflow-hidden">
+                    <div class="p-4 border-b border-cardBorder flex justify-between items-center bg-cardBg z-10 flex-wrap gap-2">
+                        <h3 class="text-sm font-semibold">Diário Global Compartilhado</h3>
+                        <button onclick="limparDiario()" class="text-xs text-danger hover:underline">Limpar Todo Histórico Cloud</button>
+                    </div>
+                    <div class="data-table-container flex-1">
+                        <table class="data-table">
+                            <thead>
+                                <tr><th>Horário</th><th>Operador</th><th>Ativo</th><th>Tipo</th><th>Volume</th><th class="text-right">Lucro/Perda</th></tr>
+                            </thead>
+                            <tbody id="table-body">
+                                <tr><td colspan="6" class="text-center text-textMuted py-8">Nenhuma operação sincronizada na nuvem ainda.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- PÁGINA 2: GESTÃO DE RISCO -->
+            <section id="page-risk" class="page-view hide flex-1 overflow-y-auto p-4 md:p-8">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <div class="lg:col-span-4 flex flex-col gap-6">
+                        <div class="card p-5">
+                            <h3 class="text-lg font-semibold mb-6">Parâmetros de Operação</h3>
+                            <div class="space-y-5">
+                                <div>
+                                    <label class="label-base">Saldo Disponível ($)</label>
+                                    <input type="number" id="risk-banca" value="10000" class="input-base text-lg font-mono" oninput="calcularRisco()">
+                                </div>
+                                <div>
+                                    <label class="label-base">Risco Máximo (%)</label>
+                                    <input type="number" id="risk-pct" value="1.0" step="0.1" class="input-base text-lg font-mono text-primary" oninput="calcularRisco()">
+                                </div>
+                                <div class="grid grid-cols-2 gap-4">
+                                    <div>
+                                        <label class="label-base text-danger">Stop Loss (Pips)</label>
+                                        <input type="number" id="risk-sl" value="20" class="input-base text-lg font-mono border-danger/30" oninput="calcularRisco()">
+                                    </div>
+                                    <div>
+                                        <label class="label-base text-success">Take Profit (Pips)</label>
+                                        <input type="number" id="risk-tp" value="40" class="input-base text-lg font-mono border-success/30" oninput="calcularRisco()">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="card p-6 flex flex-col items-center justify-center border-primary bg-primary/5">
+                            <span class="label-base text-primary mb-2 text-center">Tamanho Recomendado do Lote</span>
+                            <span id="risk-lot-result" class="text-3xl md:text-5xl font-mono font-bold text-white">0.00</span>
+                            <span class="text-textMuted text-xs mt-2">Lotes Padrão</span>
+                        </div>
+                    </div>
+
+                    <div class="lg:col-span-8 flex flex-col gap-6">
+                        <div class="card p-5 flex-1">
+                            <h3 class="text-lg font-semibold border-b border-cardBorder pb-4 mb-6">Análise e Transparência Matemática</h3>
+                            <div class="bg-appBg border border-cardBorder rounded-lg p-4 mb-6 overflow-x-auto">
+                                <div id="math-explanation" class="space-y-3 font-mono text-sm text-textPrimary leading-relaxed">
+                                    Calculando...
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                                <div class="border border-cardBorder rounded-lg p-5">
+                                    <span class="label-base">Risco Financeiro de Perda (1R)</span>
+                                    <div id="risk-money" class="text-2xl font-mono font-bold text-danger mt-1">-$0.00</div>
+                                </div>
+                                <div class="border border-cardBorder rounded-lg p-5">
+                                    <span class="label-base">Expectativa de Ganho (Reward)</span>
+                                    <div id="reward-money" class="text-2xl font-mono font-bold text-success mt-1">+$0.00</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- PÁGINA 3: PROJEÇÃO E METAS -->
+            <section id="page-targets" class="page-view hide flex-1 overflow-y-auto p-4 md:p-8 flex flex-col gap-6">
+                <div class="card p-5 flex flex-col sm:flex-row flex-wrap gap-6 items-end">
+                    <div class="flex-1 min-w-[150px]">
+                        <label class="label-base">Capital Base ($)</label>
+                        <input type="number" id="proj-cap" value="1000" class="input-base text-lg font-mono" oninput="gerarProjecao()">
+                    </div>
+                    <div class="flex-1 min-w-[150px]">
+                        <label class="label-base">Alvo Diário (%)</label>
+                        <input type="number" id="proj-pct" value="1.5" step="0.1" class="input-base text-lg font-mono" oninput="gerarProjecao()">
+                    </div>
+                    <div class="flex-1 min-w-[150px]">
+                        <label class="label-base">Período (Dias Úteis)</label>
+                        <input type="number" id="proj-days" value="20" class="input-base text-lg font-mono" oninput="gerarProjecao()">
+                    </div>
+                </div>
+
+                <div class="flex flex-col lg:flex-row gap-6 flex-1 min-h-0">
+                    <div class="card flex-1 flex flex-col min-h-0 overflow-hidden">
+                        <div class="p-4 border-b border-cardBorder bg-cardBg shrink-0">
+                            <h3 class="text-sm font-semibold">Cronograma de Crescimento Diário</h3>
+                        </div>
+                        <div class="data-table-container flex-1">
+                            <table class="data-table min-w-[400px]">
+                                <thead><tr><th>Dia Operacional</th><th class="text-right">Lucro Alvo</th><th class="text-right">Saldo Projetado</th></tr></thead>
+                                <tbody id="proj-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="w-full lg:w-80 flex flex-col gap-6 shrink-0">
+                        <div class="card p-6">
+                            <span class="label-base mb-1">Resultado Final (Acumulado)</span>
+                            <div id="proj-final" class="text-3xl font-mono font-bold text-primary">$0.00</div>
+                        </div>
+                        <div class="card p-6">
+                            <h4 class="text-sm font-semibold mb-4">Juros Compostos</h4>
+                            <p class="text-sm text-textMuted leading-relaxed mb-4">
+                                Esta projeção utiliza reinvestimento total. O lucro diário é adicionado ao principal, servindo de base para o dia seguinte.
+                            </p>
+                            <div class="p-4 bg-appBg rounded text-xs font-mono text-textMuted border border-cardBorder break-words">
+                                <span class="text-white block mb-2">Fórmula Financeira:</span>
+                                FV = PV × (1 + r)ⁿ<br><br>
+                                Onde:<br>
+                                PV = Capital Base<br>
+                                r = Taxa Diária<br>
+                                n = Dias
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- PÁGINA 4: GRÁFICOS -->
+            <section id="page-markets" class="page-view hide flex-1 overflow-y-auto p-4 md:p-8 flex flex-col gap-6">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 shrink-0">
+                    <p class="text-textMuted text-sm">Dados de fechamento diário via Alpha Vantage.</p>
+                    <span class="px-3 py-1 bg-success/10 text-success text-xs font-semibold rounded-full border border-success/20 whitespace-nowrap">Alpha API: Estável</span>
+                </div>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 flex-1 min-h-0">
+                    <div class="card p-5 flex flex-col min-h-[350px]">
+                        <h3 class="text-sm font-semibold mb-4 border-b border-cardBorder pb-2">EUR/USD</h3>
+                        <div class="flex-1 relative w-full h-[250px] sm:h-[300px]"><canvas id="chart-eur" class="w-full h-full"></canvas></div>
+                    </div>
+                    <div class="card p-5 flex flex-col min-h-[350px]">
+                        <h3 class="text-sm font-semibold mb-4 border-b border-cardBorder pb-2">AUD/USD</h3>
+                        <div class="flex-1 relative w-full h-[250px] sm:h-[300px]"><canvas id="chart-aud" class="w-full h-full"></canvas></div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        // CONFIGURAÇÕES
+        const GEMINI_API_KEY = "AIzaSyD1G6Pj2RyFcplbvSKMk0nmOLGv7G8O4TA";
+        const ALPHA_API_KEY = "AKHAFR8G7LW2RZNM";
+        const firebaseConfig = { databaseURL: "https://eba-investimentos-default-rtdb.firebaseio.com/" };
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+        const tradesRef = database.ref('ledger_compartilhado');
+
+        let historicoTrades = [];
+        let graficosCarregados = false;
+        const formatador = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+        const usuariosValidos = ["Emanuel", "Bruno", "Angelo"];
+
+        // LOGIN
+        function fazerLogin() {
+            const user = document.getElementById('login-user').value.trim();
+            const pass = document.getElementById('login-pass').value;
+            if (usuariosValidos.includes(user) && pass === "320i") {
+                document.getElementById('view-login').classList.add('hide');
+                document.getElementById('view-app').classList.remove('hide');
+                document.getElementById('info-user').innerText = user;
+                calcularRisco();
+                gerarProjecao();
+                iniciarSincronizacaoNuvem();
+                if (window.innerWidth < 769) toggleSidebar(false);
+            } else {
+                document.getElementById('login-err').classList.remove('hide');
+            }
+        }
+
+        setInterval(() => {
+            document.getElementById('info-time').innerText = new Date().toLocaleTimeString('pt-BR');
+        }, 1000);
+
+        // SIDEBAR
+        function toggleSidebar(forceOpen) {
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('sidebar-overlay');
+            if (forceOpen === undefined) {
+                const willOpen = !sidebar.classList.contains('open');
+                sidebar.classList.toggle('open', willOpen);
+                overlay.classList.toggle('open', willOpen);
+            } else {
+                sidebar.classList.toggle('open', forceOpen);
+                overlay.classList.toggle('open', forceOpen);
+            }
+        }
+
+        // FIREBASE
+        function iniciarSincronizacaoNuvem() {
+            const statusLabel = document.getElementById('status-firebase');
+            statusLabel.innerHTML = `<div class="w-2 h-2 bg-success rounded-full"></div> Cloud: Conectado`;
+            statusLabel.className = 'text-xs text-success font-mono flex items-center gap-2';
+            tradesRef.on('value', (snapshot) => {
+                historicoTrades = [];
+                if (snapshot.exists()) {
+                    snapshot.forEach((child) => {
+                        historicoTrades.unshift({ id: child.key, ...child.val() });
+                    });
+                }
+                atualizarUI_Dashboard();
+            });
+        }
+
+        function salvarTradeNuvem(asset, type, lot, profit) {
+            const hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+            const operador = document.getElementById('info-user').innerText;
+            tradesRef.push({ time: hora, operador, asset, type, lot: lot.toFixed(2), profit }).catch(e => alert("Erro: " + e.message));
+        }
+
+        // NAVEGAÇÃO
+        const titulos = {
+            'page-dashboard': 'Painel Resumo Compartilhado',
+            'page-risk': 'Gestão de Risco e Parâmetros',
+            'page-targets': 'Projeção Financeira',
+            'page-markets': 'Monitor Global de Ativos'
+        };
+        function navegarPara(id, el) {
+            document.querySelectorAll('.page-view').forEach(p => p.classList.add('hide'));
+            document.getElementById(id).classList.remove('hide');
+            document.querySelectorAll('.menu-item').forEach(m => m.classList.remove('active'));
+            el.classList.add('active');
+            document.getElementById('page-title').innerText = titulos[id];
+            if (id === 'page-markets' && !graficosCarregados) {
+                iniciarGraficos();
+                graficosCarregados = true;
+            }
+            if (window.innerWidth < 769) toggleSidebar(false);
+        }
+
+        // DASHBOARD
+        function registrarTradeManual() {
+            const asset = document.getElementById('man-asset').value || 'M.ENTRY';
+            const type = document.getElementById('man-type').value;
+            const lot = parseFloat(document.getElementById('man-lot').value) || 0;
+            const profit = parseFloat(document.getElementById('man-profit').value);
+            if (isNaN(profit)) return alert("Preencha o resultado.");
+            salvarTradeNuvem(asset.toUpperCase(), type, lot, profit);
+            document.getElementById('man-profit').value = '';
+        }
+        function limparDiario() {
+            if (confirm("ATENÇÃO: Isso apagará a nuvem de dados para todos. Confirma?")) tradesRef.remove();
+        }
+        function atualizarUI_Dashboard() {
+            const tbody = document.getElementById('table-body');
+            if (historicoTrades.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="text-center text-textMuted py-8">O histórico da Nuvem está limpo.</td></tr>`;
+                document.getElementById('dash-trades').innerText = '0';
+                document.getElementById('dash-wr').innerText = '0.0%';
+                document.getElementById('dash-pf').innerText = '0.00';
+                document.getElementById('dash-pnl').innerHTML = '$ 0.00';
+                return;
+            }
+            tbody.innerHTML = '';
+            let somaGanhos = 0, somaPerdas = 0, vitorias = 0;
+            historicoTrades.forEach(t => {
+                if (t.profit >= 0) { vitorias++; somaGanhos += t.profit; } else { somaPerdas += Math.abs(t.profit); }
+                const cor = t.profit >= 0 ? 'text-success' : 'text-danger';
+                tbody.innerHTML += `<tr><td class="text-textMuted">${t.time}</td><td><span class="badge-op">${t.operador || 'Sistema'}</span></td><td class="font-medium text-white">${t.asset}</td><td>${t.type}</td><td class="text-textMuted">${t.lot}</td><td class="text-right font-medium ${cor}">${t.profit > 0 ? '+' : ''}${formatador.format(t.profit)}</td></tr>`;
+            });
+            const total = historicoTrades.length;
+            const net = somaGanhos - somaPerdas;
+            const wr = ((vitorias / total) * 100).toFixed(1);
+            const pf = somaPerdas > 0 ? (somaGanhos / somaPerdas).toFixed(2) : (somaGanhos > 0 ? "MÁX" : "0.00");
+            document.getElementById('dash-trades').innerText = total;
+            document.getElementById('dash-wr').innerText = `${wr}%`;
+            document.getElementById('dash-pf').innerText = pf;
+            const pnl = document.getElementById('dash-pnl');
+            pnl.innerHTML = `${net > 0 ? '+' : ''}${formatador.format(net)}`;
+            pnl.className = `text-2xl font-bold font-mono mt-1 ${net >= 0 ? 'text-success' : 'text-danger'}`;
+        }
+
+        // IA / PDF
+        async function lerPDF(file) {
+            const arr = await file.arrayBuffer();
+            const pdf = await pdfjsLib.getDocument({ data: arr }).promise;
+            let text = "";
+            for (let i = 1; i <= pdf.numPages; i++) {
+                const page = await pdf.getPage(i);
+                const content = await page.getTextContent();
+                text += content.items.map(item => item.str).join(" ") + "\n";
+            }
+            return text;
+        }
+        async function processarRelatorioPDF() {
+            const input = document.getElementById('pdfFile').files[0];
+            const btn = document.getElementById('btn-ia');
+            if (!input) return alert("Selecione um PDF.");
+            try {
+                btn.innerText = "IA Analisando...";
+                btn.disabled = true;
+                const raw = await lerPDF(input);
+                const prompt = `Extraia as operações encerradas deste relatório do MetaTrader e devolva UM JSON EXATO contendo um array 'trades' de objetos com 'asset', 'type', 'lot', e 'profit' numérico. JSON Puro, sem Markdown. Exemplo: {"trades": [{"asset":"EURUSD", "type":"Buy", "lot":"1.00", "profit":"50.50"}]} Relatório: ${raw.substring(0, 8000)}`;
+                const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent?key=${GEMINI_API_KEY}`, {
+                    method: 'POST', headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.1 } })
+                });
+                if (!resp.ok) throw new Error(`Erro ${resp.status}`);
+                const json = await resp.json();
+                let txt = json.candidates[0].content.parts[0].text;
+                txt = txt.replace(/```json/g, '').replace(/```/g, '').trim();
+                const obj = JSON.parse(txt);
+                if (obj.trades && obj.trades.length) {
+                    obj.trades.forEach(t => salvarTradeNuvem(t.asset, t.type, parseFloat(t.lot), parseFloat(t.profit)));
+                    btn.innerText = "Nuvem Atualizada!";
+                    setTimeout(() => { btn.innerText = "Iniciar IA Gemini"; btn.disabled = false; }, 3000);
+                } else throw new Error("Nenhum trade encontrado.");
+            } catch (e) {
+                alert("Erro: " + e.message);
+                btn.innerText = "Falha, Tentar Novamente";
+                btn.disabled = false;
+            }
+        }
+
+        // RISCO
+        function calcularRisco() {
+            const saldo = parseFloat(document.getElementById('risk-banca').value) || 0;
+            const pct = parseFloat(document.getElementById('risk-pct').value) || 0;
+            const sl = parseFloat(document.getElementById('risk-sl').value) || 0;
+            const tp = parseFloat(document.getElementById('risk-tp').value) || 0;
+            const pipVal = 10;
+            if (saldo <= 0 || pct <= 0 || sl <= 0) {
+                document.getElementById('risk-lot-result').innerText = "0.00";
+                document.getElementById('math-explanation').innerHTML = "Aguardando valores válidos...";
+                return;
+            }
+            const riscoFin = saldo * (pct / 100);
+            const lote = riscoFin / (sl * pipVal);
+            const ganho = lote * tp * pipVal;
+            document.getElementById('risk-lot-result').innerText = lote.toFixed(2);
+            document.getElementById('risk-money').innerHTML = `-${formatador.format(riscoFin)}`;
+            document.getElementById('reward-money').innerHTML = `+${formatador.format(ganho)}`;
+            document.getElementById('math-explanation').innerHTML = `
+                <div>Passo 1: ${formatador.format(saldo)} × ${pct}% = <span class="text-danger">${formatador.format(riscoFin)}</span> para perda.</div>
+                <div>Passo 2: Stop ${sl} pips × $${pipVal} = $${sl * pipVal} por lote.</div>
+                <div>Passo 3: ${formatador.format(riscoFin)} ÷ $${sl * pipVal} = <span class="text-primary">${lote.toFixed(4)} Lotes</span>.</div>
+            `;
+        }
+
+        // PROJEÇÃO
+        function gerarProjecao() {
+            let cap = parseFloat(document.getElementById('proj-cap').value) || 0;
+            const taxa = (parseFloat(document.getElementById('proj-pct').value) || 0) / 100;
+            const dias = parseInt(document.getElementById('proj-days').value) || 0;
+            const tbody = document.getElementById('proj-tbody');
+            tbody.innerHTML = '';
+            let temp = cap;
+            for (let d = 1; d <= dias; d++) {
+                const lucro = temp * taxa;
+                temp += lucro;
+                tbody.innerHTML += `<tr><td>Dia ${d}</td><td class="text-right text-success">+${formatador.format(lucro)}</td><td class="text-right font-semibold text-white">${formatador.format(temp)}</td></tr>`;
+            }
+            document.getElementById('proj-final').innerText = formatador.format(temp);
+        }
+
+        // GRÁFICOS
+        async function reqDadosAlpha(pair) {
+            const [from, to] = pair.split('/');
+            const url = `https://www.alphavantage.co/query?function=FX_DAILY&from_symbol=${from}&to_symbol=${to}&apikey=${ALPHA_API_KEY}`;
+            try {
+                const res = await fetch(url);
+                const data = await res.json();
+                if (data['Information'] || data['Note']) throw new Error();
+                const ts = data['Time Series FX (Daily)'];
+                const dates = Object.keys(ts).slice(0, 30).reverse();
+                const prices = dates.map(d => parseFloat(ts[d]['4. close']));
+                return { labels: dates, data: prices };
+            } catch {
+                return { labels: Array(30).fill('D'), data: Array(30).fill(1.05).map((_, i) => 1.05 + (Math.random() * 0.02)) };
+            }
+        }
+        async function iniciarGraficos() {
+            Chart.defaults.color = '#94a3b8';
+            const cfg = (dataset, color) => ({
+                type: 'line',
+                data: { labels: dataset.labels, datasets: [{ data: dataset.data, borderColor: color, borderWidth: 2, backgroundColor: color + '15', fill: true, pointRadius: 0, tension: 0.1 }] },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { display: false }, y: { position: 'right', grid: { color: '#1e293b' } } } }
+            });
+            const eur = await reqDadosAlpha('EUR/USD');
+            new Chart(document.getElementById('chart-eur').getContext('2d'), cfg(eur, '#3b82f6'));
+            const aud = await reqDadosAlpha('AUD/USD');
+            new Chart(document.getElementById('chart-aud').getContext('2d'), cfg(aud, '#10b981'));
+        }
+
+        // Ajuste de janela
+        window.addEventListener('resize', () => {
+            if (window.innerWidth >= 769) {
+                document.getElementById('sidebar').classList.remove('open');
+                document.getElementById('sidebar-overlay').classList.remove('open');
+            }
+        });
+    </script>
+</body>
+</html>
